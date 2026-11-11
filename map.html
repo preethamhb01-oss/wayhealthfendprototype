@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Way Health - Map</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<!-- Leaflet = free map library. Needs internet when you open the page. -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="nav"></div>
+<div class="page-head"><div class="wrap">
+  <h2>Hospital map</h2>
+  <p>Satellite view of every hospital. Pick one and press "Get directions" to see the road route from your location.</p>
+</div></div>
+
+<section><div class="wrap">
+  <div class="inline" style="margin-bottom:12px">
+    <select id="hosp"></select>
+    <button class="btn" onclick="go()">Get directions</button>
+    <a class="btn ghost" id="gmaps" target="_blank" rel="noopener">Open in Google Maps</a>
+  </div>
+  <div id="map"></div>
+  <div id="info" class="card" style="margin-top:16px;display:none"></div>
+</div></section>
+<div id="foot"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="app.js"></script>
+<script>
+  WH.layout();
+  const db = WH.db, sel = document.getElementById('hosp');
+  sel.innerHTML = WH.hospitalOptions();
+  const params = new URLSearchParams(location.search);
+  if (params.get('h')) sel.value = params.get('h');
+
+  // ---- map with SATELLITE layer (Esri World Imagery) + street layer ----
+  const map = L.map('map').setView([12.2958, 76.6394], 13);
+  const sat = L.layerGroup([
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Imagery &copy; Esri' }),
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 })
+  ]).addTo(map);
+  const street = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' });
+  L.control.layers({ 'Satellite': sat, 'Street': street }).addTo(map);
+
+  db.hospitals.forEach(h => {
+    L.marker([h.lat, h.lng]).addTo(map).bindPopup(`<b>${WH.esc(h.name)}</b><br>${WH.esc(h.area)}<br><a href="#" onclick="sel.value='${h.id}';go();return false">Get directions</a>`);
+  });
+
+  let routeLine = null, youMarker = null;
+  sel.onchange = () => { const h = WH.hospital(sel.value); map.setView([h.lat, h.lng], 16); setGmaps(); };
+  function setGmaps() { const h = WH.hospital(sel.value); document.getElementById('gmaps').href = `https://www.google.com/maps/dir/?api=1&destination=${h.lat},${h.lng}`; }
+  setGmaps();
+
+  function go() {
+    const h = WH.hospital(sel.value);
+    if (!navigator.geolocation) return route([12.2958, 76.6394], h, false);
+    WH.toast('Finding your location...');
+    navigator.geolocation.getCurrentPosition(
+      p => route([p.coords.latitude, p.coords.longitude], h, true),
+      () => route([12.2958, 76.6394], h, false),          // fallback: Mysuru city centre
+      { timeout: 8000 });
+  }
+
+  // OSRM = free public routing service (demo server, driving routes)
+  async function route(from, h, real) {
+    const url = `https://router.project-osrm.org/route/v1/driving/${from[1]},${from[0]};${h.lng},${h.lat}?overview=full&geometries=geojson&steps=true`;
+    try {
+      const r = await (await fetch(url)).json();
+      if (!r.routes || !r.routes.length) throw 0;
+      const rt = r.routes[0];
+      if (routeLine) map.removeLayer(routeLine); if (youMarker) map.removeLayer(youMarker);
+      routeLine = L.geoJSON(rt.geometry, { style: { color: '#ffd166', weight: 6, opacity: .95 } }).addTo(map);
+      youMarker = L.circleMarker(from, { radius: 9, color: '#fff', fillColor: '#e4572e', fillOpacity: 1, weight: 3 }).addTo(map).bindPopup(real ? 'You are here' : 'Starting point (demo: city centre)');
+      map.fitBounds(routeLine.getBounds(), { padding: [30, 30] });
+      const steps = rt.legs[0].steps.map(s => `<li>${stepText(s)} <span class="muted small">(${s.distance > 999 ? (s.distance / 1000).toFixed(1) + ' km' : Math.round(s.distance) + ' m'})</span></li>`).join('');
+      const info = document.getElementById('info'); info.style.display = 'block';
+      info.innerHTML = `<h3>To ${WH.esc(h.name)}</h3>
+        <p><span class="chip ok">${(rt.distance / 1000).toFixed(1)} km</span> <span class="chip">${Math.round(rt.duration / 60)} min by car</span>
+        ${real ? '' : '<span class="chip warn">Location blocked - starting from city centre</span>'}</p>
+        <ol style="margin:10px 0 0 20px" class="small">${steps}</ol>`;
+    } catch (e) { WH.toast('Could not get the route. Check your internet and try again.'); }
+  }
+  function stepText(s) {
+    const m = s.maneuver, to = s.name ? ' onto ' + s.name : '', mod = m.modifier || '';
+    if (m.type === 'depart') return 'Start' + (s.name ? ' on ' + s.name : '');
+    if (m.type === 'arrive') return 'You have arrived';
+    if (m.type === 'roundabout' || m.type === 'rotary') return 'Take the roundabout' + (m.exit ? ', exit ' + m.exit : '') + to;
+    if (mod === 'straight' || !mod) return 'Go straight' + to;
+    return 'Turn ' + mod + to;
+  }
+  if (params.get('go')) go(); else { const h = WH.hospital(sel.value); map.setView([h.lat, h.lng], 14); }
+</script>
+</body>
+</html>

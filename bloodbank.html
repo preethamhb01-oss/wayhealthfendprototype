@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Way Health - Blood Bank</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="nav"></div>
+<div class="page-head"><div class="wrap">
+  <h2>Blood bank</h2>
+  <p>See how many units are available, register as a donor, or request blood. If a blood group is out of stock, we show donors you can contact.</p>
+</div></div>
+
+<section><div class="wrap">
+  <div class="inline" style="margin-bottom:14px"><label style="margin:0">Show stock of:</label>
+    <select id="hs" onchange="showStock()"></select></div>
+  <div class="tiles" id="tiles"></div>
+
+  <div class="inline" style="margin:24px 0 8px">
+    <button class="btn" onclick="dd.showModal()">I want to donate blood (donor form)</button>
+    <button class="btn teal" onclick="rd.showModal()">I need blood (receiver form)</button>
+  </div>
+  <div id="matches"></div>
+
+  <h2 style="margin-top:30px">Our donors</h2>
+  <div class="inline" style="margin:10px 0">
+    <select id="fg" onchange="showDonors()" style="max-width:160px"><option value="">All groups</option></select>
+    <input id="fs" placeholder="Search name or location" oninput="showDonors()">
+  </div>
+  <div class="tablewrap"><table id="dt"></table></div>
+
+  <h2 style="margin-top:30px">Blood requests</h2><br>
+  <div class="tablewrap"><table id="rt"></table></div>
+</div></section>
+
+<!-- donor popup -->
+<dialog id="dd"><h3>Donor details</h3>
+  <label>Full name</label><input id="dn"><label>Phone</label><input id="dp" inputmode="tel">
+  <div class="row"><div><label>Blood group</label><select id="dg"></select></div><div><label>Location (area)</label><input id="dl"></div></div>
+  <p class="small muted" style="margin-top:10px">Your details are used only to contact you when someone needs your blood group.</p>
+  <br><div class="inline"><button class="btn teal" onclick="addDonor()">Save my details</button><button class="btn ghost" onclick="dd.close()">Cancel</button></div></dialog>
+<!-- receiver popup -->
+<dialog id="rd"><h3>Receiver details</h3>
+  <label>Patient name</label><input id="rn"><label>Contact phone</label><input id="rp" inputmode="tel">
+  <div class="row"><div><label>Blood group needed</label><select id="rg"></select></div><div><label>Units</label><input id="ru" type="number" min="1" value="1"></div></div>
+  <label>Hospital</label><select id="rh"></select>
+  <br><div class="inline"><button class="btn teal" onclick="addReq()">Submit request</button><button class="btn ghost" onclick="rd.close()">Cancel</button></div></dialog>
+
+<div id="foot"></div>
+<script src="app.js"></script>
+<script>
+  WH.layout();
+  const db = WH.db, G = WH.GROUPS;
+  const $ = id => document.getElementById(id);
+  $('hs').innerHTML = '<option value="all">All hospitals (total)</option>' + WH.hospitalOptions();
+  $('fg').innerHTML += WH.groupOptions(); $('dg').innerHTML = WH.groupOptions(); $('rg').innerHTML = WH.groupOptions(); $('rh').innerHTML = WH.hospitalOptions();
+
+  // who can donate to whom
+  const canGive = { 'O-': G, 'O+': ['O+', 'A+', 'B+', 'AB+'], 'A-': ['A-', 'A+', 'AB-', 'AB+'], 'A+': ['A+', 'AB+'],
+                    'B-': ['B-', 'B+', 'AB-', 'AB+'], 'B+': ['B+', 'AB+'], 'AB-': ['AB-', 'AB+'], 'AB+': ['AB+'] };
+  const units = (g, h) => h === 'all' ? db.hospitals.reduce((s, x) => s + db.stock[x.id][g], 0) : db.stock[h][g];
+
+  function showStock() {
+    const h = $('hs').value;
+    $('tiles').innerHTML = G.map(g => { const u = units(g, h);
+      return `<div class="tile ${u < 5 ? 'low' : ''}"><b>${u}</b>${g}<div class="small muted">${u === 0 ? 'Out of stock' : u < 5 ? 'Low' : 'units'}</div></div>`; }).join('');
+  }
+  function showDonors() {
+    const g = $('fg').value, q = $('fs').value.toLowerCase();
+    const list = db.donors.filter(d => (!g || d.group === g) && (d.name + d.loc).toLowerCase().includes(q));
+    $('dt').innerHTML = '<tr><th>Name</th><th>Group</th><th>Location</th><th>Phone</th></tr>' +
+      (list.map(d => `<tr><td>${WH.esc(d.name)}</td><td><span class="chip bad">${d.group}</span></td><td>${WH.esc(d.loc)}</td><td><a href="tel:${d.phone.replace(/\s/g, '')}">${WH.esc(d.phone)}</a></td></tr>`).join('') || '<tr><td colspan="4" class="muted">No donors found.</td></tr>');
+  }
+  function showReqs() {
+    $('rt').innerHTML = '<tr><th>Patient</th><th>Group</th><th>Units</th><th>Hospital</th><th>Contact</th></tr>' +
+      (db.bloodReq.map(r => `<tr><td>${WH.esc(r.name)}</td><td><span class="chip bad">${r.group}</span></td><td>${r.units}</td><td>${WH.esc(r.hospital)}</td><td>${WH.esc(r.phone)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No requests yet.</td></tr>');
+  }
+  function addDonor() {
+    const name = $('dn').value.trim(), phone = $('dp').value.trim(), loc = $('dl').value.trim();
+    if (!name || !phone || !loc) return WH.toast('Please fill all the fields.');
+    db.donors.unshift({ id: WH.uid(), name, phone, loc, group: $('dg').value }); WH.save();
+    dd.close(); showDonors(); WH.toast('Thank you, ' + name + '! You are now on the donor list.');
+  }
+  function addReq() {
+    const name = $('rn').value.trim(), phone = $('rp').value.trim(), group = $('rg').value, n = +$('ru').value || 1, hid = $('rh').value;
+    if (!name || !phone) return WH.toast('Please enter patient name and phone.');
+    db.bloodReq.unshift({ id: WH.uid(), name, phone, group, units: n, hospital: WH.hospital(hid).name }); WH.save();
+    rd.close(); showReqs();
+    const have = db.stock[hid][group], matches = db.donors.filter(d => canGive[d.group].includes(group));
+    let html = `<div class="card sand"><h3>Request saved for ${WH.esc(name)} (${group})</h3>`;
+    html += have >= n ? `<p><span class="chip ok">${have} units of ${group} are in stock at ${WH.esc(WH.hospital(hid).name)}.</span> Please contact the blood bank.</p>`
+      : `<p><span class="chip bad">Not enough ${group} in stock (${have} units).</span> You can contact these donors:</p>`;
+    if (have < n) html += '<div class="tablewrap"><table><tr><th>Donor</th><th>Group</th><th>Location</th><th>Call</th></tr>' +
+      matches.map(d => `<tr><td>${WH.esc(d.name)}</td><td>${d.group}</td><td>${WH.esc(d.loc)}</td><td><a href="tel:${d.phone.replace(/\s/g, '')}">${WH.esc(d.phone)}</a></td></tr>`).join('') + '</table></div>';
+    $('matches').innerHTML = html + '</div>'; $('matches').scrollIntoView({ behavior: 'smooth' });
+  }
+  showStock(); showDonors(); showReqs();
+</script>
+</body>
+</html>

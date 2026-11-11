@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Way Health - Transplant</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="nav"></div>
+<div class="page-head"><div class="wrap">
+  <h2>Organ &amp; body part transplant</h2>
+  <p>Register as a living donor, pledge your organs to be donated after death, or register as a patient waiting for an organ.</p>
+</div></div>
+
+<section><div class="wrap">
+  <div class="card sand" style="margin-bottom:20px"><b>Please note:</b> this website only collects interest and contact details. Every donation must be verified by doctors and approved under the law (in India: THOTA 1994 and the authorised transplant committee) before any surgery. Pledges after death should also be told to your family.</div>
+
+  <h3>Registered so far</h3>
+  <div class="tiles" id="sum" style="margin:12px 0 24px"></div>
+
+  <div class="tabs" id="tabs">
+    <button data-t="living" class="on">Living donors</button>
+    <button data-t="pledge">After-death pledges</button>
+    <button data-t="recv">Patients waiting</button>
+  </div>
+
+  <!-- living donors -->
+  <div id="p-living">
+    <div class="card"><h3>Become a living donor</h3>
+      <div class="row">
+        <div><label>Full name</label><input id="ln"></div><div><label>Phone</label><input id="lp" inputmode="tel"></div>
+        <div><label>Organ / tissue</label><select id="lo"></select></div><div><label>Blood group</label><select id="lg"></select></div>
+        <div><label>Location</label><input id="ll"></div></div>
+      <br><button class="btn teal" onclick="addLiving()">Register</button></div><br>
+    <div class="tablewrap"><table id="lt"></table></div>
+  </div>
+
+  <!-- pledges -->
+  <div id="p-pledge" hidden>
+    <div class="card"><h3>Pledge to donate after my death</h3>
+      <div class="row">
+        <div><label>Full name</label><input id="pn"></div><div><label>Phone</label><input id="pp" inputmode="tel"></div>
+        <div><label>Blood group</label><select id="pg"></select></div><div><label>Location</label><input id="pl"></div>
+        <div><label>Family contact (name &amp; phone)</label><input id="pf"></div></div>
+      <label>Organs I wish to donate</label><div class="inline" id="po"></div>
+      <label style="font-weight:600"><input type="checkbox" id="pc" style="width:auto"> I make this pledge willingly and I will inform my family.</label>
+      <br><button class="btn teal" onclick="addPledge()">Save my pledge</button></div><br>
+    <div class="tablewrap"><table id="pt"></table></div>
+  </div>
+
+  <!-- recipients -->
+  <div id="p-recv" hidden>
+    <div class="card"><h3>Register a patient who needs an organ</h3>
+      <div class="row">
+        <div><label>Patient name</label><input id="rn"></div><div><label>Contact phone</label><input id="rp" inputmode="tel"></div>
+        <div><label>Organ needed</label><select id="ro"></select></div><div><label>Blood group</label><select id="rg"></select></div>
+        <div><label>Hospital</label><select id="rh"></select></div>
+        <div><label>Urgency</label><select id="ru"><option>Normal</option><option>High</option></select></div></div>
+      <br><button class="btn teal" onclick="addRecv()">Add to waiting list</button></div><br>
+    <div id="rmatch"></div>
+    <div class="tablewrap"><table id="rt"></table></div>
+  </div>
+</div></section>
+<div id="foot"></div>
+
+<script src="app.js"></script>
+<script>
+  WH.layout();
+  const db = WH.db, $ = id => document.getElementById(id);
+  const ORGANS = ['Kidney', 'Liver (partial)', 'Heart', 'Lungs', 'Pancreas', 'Cornea', 'Skin', 'Bone marrow'];
+  const org = ORGANS.map(o => `<option>${o}</option>`).join('');
+  $('lo').innerHTML = org; $('ro').innerHTML = org;
+  ['lg', 'pg', 'rg'].forEach(i => $(i).innerHTML = WH.groupOptions());
+  $('rh').innerHTML = WH.hospitalOptions();
+  $('po').innerHTML = ORGANS.map(o => `<label style="margin:0;font-weight:600"><input type="checkbox" class="pco" value="${o}" style="width:auto"> ${o}</label>`).join(' &nbsp; ');
+
+  // tabs
+  document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
+    ['living', 'pledge', 'recv'].forEach(t => $('p-' + t).hidden = (t !== b.dataset.t));
+  });
+
+  function summary() {
+    $('sum').innerHTML = ORGANS.map(o => {
+      const d = db.living.filter(x => x.organ === o).length + db.pledges.filter(x => x.organs.includes(o)).length;
+      const r = db.recipients.filter(x => x.organ === o).length;
+      return `<div class="tile"><b>${d}</b>${o}<div class="small muted">${r} waiting</div></div>`; }).join('');
+  }
+  function lists() {
+    $('lt').innerHTML = '<tr><th>Name</th><th>Organ</th><th>Group</th><th>Location</th><th>Phone</th></tr>' +
+      db.living.map(d => `<tr><td>${WH.esc(d.name)}</td><td>${WH.esc(d.organ)}</td><td><span class="chip bad">${d.group}</span></td><td>${WH.esc(d.loc)}</td><td>${WH.esc(d.phone)}</td></tr>`).join('');
+    $('pt').innerHTML = '<tr><th>Name</th><th>Organs pledged</th><th>Group</th><th>Location</th><th>Family contact</th></tr>' +
+      db.pledges.map(d => `<tr><td>${WH.esc(d.name)}</td><td>${d.organs.map(WH.esc).join(', ')}</td><td><span class="chip bad">${d.group}</span></td><td>${WH.esc(d.loc)}</td><td>${WH.esc(d.family)}</td></tr>`).join('');
+    $('rt').innerHTML = '<tr><th>Patient</th><th>Organ</th><th>Group</th><th>Hospital</th><th>Urgency</th><th>Phone</th></tr>' +
+      db.recipients.map(d => `<tr><td>${WH.esc(d.name)}</td><td>${WH.esc(d.organ)}</td><td><span class="chip bad">${d.group}</span></td><td>${WH.esc(d.hospital)}</td><td><span class="chip ${d.urgency === 'High' ? 'bad' : ''}">${d.urgency}</span></td><td>${WH.esc(d.phone)}</td></tr>`).join('');
+    summary();
+  }
+  function need(vals) { if (vals.some(v => !v)) { WH.toast('Please fill all the fields.'); return false; } return true; }
+  function addLiving() {
+    const v = ['ln', 'lp', 'll'].map(i => $(i).value.trim()); if (!need(v)) return;
+    db.living.unshift({ name: v[0], phone: v[1], loc: v[2], organ: $('lo').value, group: $('lg').value }); WH.save(); lists(); WH.toast('Thank you for being a hero, ' + v[0] + '.');
+  }
+  function addPledge() {
+    const v = ['pn', 'pp', 'pl', 'pf'].map(i => $(i).value.trim()); if (!need(v)) return;
+    const organs = [...document.querySelectorAll('.pco:checked')].map(c => c.value);
+    if (!organs.length) return WH.toast('Choose at least one organ.');
+    if (!$('pc').checked) return WH.toast('Please tick the consent box.');
+    db.pledges.unshift({ name: v[0], phone: v[1], loc: v[2], family: v[3], organs, group: $('pg').value }); WH.save(); lists(); WH.toast('Your pledge is saved. Thank you.');
+  }
+  function addRecv() {
+    const v = ['rn', 'rp'].map(i => $(i).value.trim()); if (!need(v)) return;
+    const r = { name: v[0], phone: v[1], organ: $('ro').value, group: $('rg').value, hospital: WH.hospital($('rh').value).name, urgency: $('ru').value };
+    db.recipients.unshift(r); WH.save(); lists();
+    const m = db.living.filter(d => d.organ === r.organ && d.group === r.group);   // simple same-group match
+    $('rmatch').innerHTML = `<div class="card sand" style="margin-bottom:14px"><b>Possible living donors for ${WH.esc(r.name)}:</b> ` +
+      (m.length ? m.map(d => `${WH.esc(d.name)} (${WH.esc(d.phone)})`).join(', ') : 'none yet with the same blood group. Registered after-death pledges are handled by the hospital transplant team.') + '</div>';
+  }
+  lists();
+</script>
+</body>
+</html>

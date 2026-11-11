@@ -1,0 +1,107 @@
+/* ===== Way Health - shared styles (used by every page) ===== */
+:root{
+  --bg:#fbf6ee; --ink:#23312f; --teal:#0f6b6b; --teal-d:#0a4f50; --teal-l:#dff0ee;
+  --coral:#e4572e; --coral-l:#fde6dd; --sand:#f3e7d3; --card:#ffffff; --muted:#6b7a77;
+  --line:#e6dccb; --ok:#2f8f5b; --bad:#c0392b; --warn:#b7791f;
+}
+*{box-sizing:border-box;margin:0}
+body{font-family:'Nunito',system-ui,Segoe UI,sans-serif;background:var(--bg);color:var(--ink);line-height:1.6}
+h1,h2,h3{font-family:'Fraunces',Georgia,serif;line-height:1.2;color:var(--teal-d)}
+h2{font-size:1.7rem;margin-bottom:6px} h3{font-size:1.15rem}
+a{color:var(--teal)}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+section{padding:36px 0}
+.muted{color:var(--muted)} .small{font-size:.88rem}
+.center{text-align:center}
+
+/* ---- navigation ---- */
+header.nav{background:var(--teal-d);position:sticky;top:0;z-index:50;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.nav .wrap{display:flex;align-items:center;gap:16px;padding:10px 20px;flex-wrap:wrap}
+.brand{color:#fff;font-family:'Fraunces',Georgia,serif;font-size:1.4rem;text-decoration:none;font-weight:700}
+.brand span{color:#f6b79c}
+.links{display:flex;gap:4px;flex-wrap:wrap}
+.links a{color:#d6ece9;text-decoration:none;padding:6px 12px;border-radius:99px;font-size:.92rem;font-weight:600}
+.links a:hover{background:rgba(255,255,255,.14)}
+.links a.on{background:#fff;color:var(--teal-d)}
+
+/* ---- hero ---- */
+.hero{background:linear-gradient(135deg,var(--teal) 0%,var(--teal-d) 100%);color:#fff;padding:64px 0 70px}
+.hero h1{color:#fff;font-size:2.7rem;max-width:640px}
+.hero p{max-width:560px;margin:14px 0 24px;color:#d6ece9;font-size:1.08rem}
+.page-head{background:var(--teal-l);padding:34px 0;border-bottom:1px solid var(--line)}
+.page-head p{color:var(--muted);max-width:640px}
+
+/* ---- buttons ---- */
+.btn{display:inline-block;border:0;cursor:pointer;background:var(--coral);color:#fff;font:inherit;font-weight:700;
+  padding:10px 20px;border-radius:10px;text-decoration:none;transition:.15s}
+.btn:hover{filter:brightness(1.08);transform:translateY(-1px)}
+.btn.teal{background:var(--teal)} .btn.ghost{background:transparent;color:var(--teal-d);border:2px solid var(--teal)}
+.btn.light{background:#fff;color:var(--teal-d)} .btn.small{padding:6px 12px;font-size:.88rem;border-radius:8px}
+.btn.red{background:var(--bad)} .btn.gray{background:#8a9894}
+
+/* ---- cards & grids ---- */
+.grid{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 2px 10px rgba(80,60,20,.05)}
+a.card{text-decoration:none;color:inherit;display:block;transition:.15s}
+a.card:hover{transform:translateY(-3px);border-color:var(--teal)}
+.card .ico{width:44px;height:44px;border-radius:12px;background:var(--teal-l);color:var(--teal-d);display:grid;place-items:center;font-weight:800;margin-bottom:10px}
+.card.sand{background:var(--sand);border-color:#e3d3b6}
+
+/* ---- forms ---- */
+label{display:block;font-weight:700;font-size:.9rem;margin:12px 0 4px}
+input,select,textarea{width:100%;font:inherit;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--teal);box-shadow:0 0 0 3px var(--teal-l)}
+.row{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.inline{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.inline input,.inline select{width:auto;flex:1;min-width:150px}
+
+/* ---- chips, tables, tabs ---- */
+.chip{display:inline-block;padding:2px 10px;border-radius:99px;font-size:.8rem;font-weight:700;background:var(--teal-l);color:var(--teal-d)}
+.chip.ok{background:#dcf2e6;color:var(--ok)} .chip.bad{background:#fbe0dc;color:var(--bad)} .chip.warn{background:#fbefd5;color:var(--warn)}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);font-size:.93rem}
+th{background:var(--sand);font-size:.85rem}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
+.tabs button{border:1.5px solid var(--teal);background:#fff;color:var(--teal-d);padding:8px 16px;border-radius:99px;font:inherit;font-weight:700;cursor:pointer}
+.tabs button.on{background:var(--teal);color:#fff}
+
+/* ---- quote ---- */
+.quote{background:var(--sand);border-radius:20px;padding:34px;text-align:center}
+.quote p{font-family:'Fraunces',Georgia,serif;font-size:1.5rem;color:var(--teal-d);max-width:700px;margin:0 auto 8px}
+
+/* ---- blood tiles ---- */
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:12px}
+.tile{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;text-align:center}
+.tile b{display:block;font-size:1.7rem;color:var(--coral);font-family:'Fraunces',serif}
+.tile.low b{color:var(--bad)} .tile.low{background:#fff5f3;border-color:#f3c4bc}
+
+/* ---- chat (AI page) ---- */
+.chat{background:#fff;border:1px solid var(--line);border-radius:16px;height:460px;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:85%;padding:10px 14px;border-radius:14px}
+.msg.bot{background:var(--teal-l);align-self:flex-start;border-bottom-left-radius:4px}
+.msg.me{background:var(--coral);color:#fff;align-self:flex-end;border-bottom-right-radius:4px}
+.doc{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;color:var(--ink)}
+.alert{background:#fbe0dc;border-left:5px solid var(--bad);padding:12px 14px;border-radius:8px;color:#7d241a}
+
+/* ---- map ---- */
+#map{height:520px;border-radius:16px;border:1px solid var(--line)}
+
+/* ---- dialog, toast, footer ---- */
+dialog{border:0;border-radius:16px;padding:24px;max-width:460px;width:92%;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+dialog::backdrop{background:rgba(10,40,40,.5)}
+#toasts{position:fixed;right:16px;bottom:16px;display:flex;flex-direction:column;gap:8px;z-index:99}
+.toast{background:var(--teal-d);color:#fff;padding:12px 16px;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:320px;animation:pop .25s}
+@keyframes pop{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}
+footer{background:var(--teal-d);color:#b9d9d5;padding:30px 0;margin-top:40px;font-size:.92rem}
+footer a{color:#f6b79c} footer .cols{display:flex;gap:30px;flex-wrap:wrap;justify-content:space-between}
+
+/* ---- team / feedback ---- */
+.avatar{width:84px;height:84px;border-radius:50%;background:var(--teal);color:#fff;display:grid;place-items:center;font-family:'Fraunces',serif;font-size:1.8rem;margin:0 auto 12px}
+.avatar.empty{background:transparent;border:2px dashed var(--teal);color:var(--teal)}
+.stars{display:flex;gap:4px;flex-direction:row-reverse;justify-content:flex-end}
+.stars input{display:none}
+.stars label{font-size:2rem;color:#d8cdb8;cursor:pointer;margin:0;line-height:1}
+.stars input:checked~label,.stars label:hover,.stars label:hover~label{color:#f0a21b}
+
+@media(max-width:640px){.hero h1{font-size:2rem}.msg{max-width:95%}}

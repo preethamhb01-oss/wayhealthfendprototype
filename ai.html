@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Way Health - Demo AI</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="nav"></div>
+<div class="page-head"><div class="wrap">
+  <h2>Symptom assistant (demo)</h2>
+  <p>Choose your hospital, then tell us in your own words how you feel. We will suggest the department, the building and room, and show which doctors are available right now.</p>
+</div></div>
+
+<section><div class="wrap">
+  <div class="card sand" style="margin-bottom:16px">
+    <label style="margin-top:0">Which hospital will you go to?</label>
+    <select id="hosp"></select>
+  </div>
+
+  <div class="chat" id="chat"></div>
+  <div class="inline" style="margin-top:12px">
+    <input id="inp" placeholder="Example: I have fever and a headache since two days" onkeydown="if(event.key==='Enter')send()">
+    <button class="btn" onclick="send()">Send</button>
+  </div>
+  <div id="past" style="margin-top:10px"></div>
+
+  <br>
+  <div class="card">
+    <h3>Check my appointment</h3>
+    <p class="small muted">Enter the phone number you used while booking to see your appointment and when the hospital wants you to arrive.</p>
+    <div class="inline" style="margin-top:8px"><input id="chkPhone" placeholder="Phone number"><button class="btn teal" onclick="checkAppt()">Check</button></div>
+    <div id="chkOut" style="margin-top:12px"></div>
+  </div>
+</div></section>
+
+<!-- booking popup -->
+<dialog id="bk">
+  <h3>Book appointment</h3><p class="small muted" id="bkInfo"></p>
+  <label>Your name</label><input id="bn">
+  <label>Phone number</label><input id="bp" inputmode="tel">
+  <div class="row"><div><label>Date</label><select id="bd"></select></div><div><label>Time slot</label><select id="bt"></select></div></div>
+  <br><div class="inline"><button class="btn teal" onclick="confirmBooking()">Confirm booking</button><button class="btn ghost" onclick="bk.close()">Cancel</button></div>
+</dialog>
+
+<div id="foot"></div>
+<script src="app.js"></script>
+<script>
+  WH.layout();
+  const db = WH.db;
+  const chat = document.getElementById('chat'), hosp = document.getElementById('hosp');
+  hosp.innerHTML = WH.hospitalOptions(); hosp.value = new URLSearchParams(location.search).get('h') || db.hospitals[0].id;
+  let lastSymptoms = '', pickedDoc = null;
+
+  // ---- simple rule-based "AI": words people use -> department ----
+  // (This is a demo. A real AI model can replace this function later.)
+  const RULES = [
+    ['Cardiology', ['chest', 'heart', 'palpitation', 'breathless', 'breathing', 'blood pressure', ' bp']],
+    ['Neurology', ['headache', 'migraine', 'dizzy', 'dizziness', 'numb', 'seizure', 'fits', 'faint', 'memory']],
+    ['Gastroenterology', ['stomach', 'tummy', 'abdomen', 'acidity', 'gas', 'diarrhea', 'diarrhoea', 'loose motion', 'constipation', 'vomit', 'nausea', 'digest']],
+    ['Orthopedics', ['bone', 'fracture', 'joint', 'knee', 'back pain', 'sprain', 'shoulder', 'neck pain', 'leg pain', 'arm pain', 'injury']],
+    ['ENT', ['ear', 'throat', 'nose', 'sinus', 'tonsil', 'hearing', 'sore throat']],
+    ['Dermatology', ['skin', 'rash', 'itch', 'acne', 'pimple', 'allergy', 'hair fall', 'fungal']],
+    ['Pediatrics', ['child', 'baby', 'infant', 'my son', 'my daughter', 'toddler', 'kid']],
+    ['Gynecology', ['pregnan', 'period', 'menstru', 'women', 'delivery']],
+    ['Ophthalmology', ['eye', 'vision', 'blur', 'red eye', 'cataract']],
+    ['Dentistry', ['tooth', 'teeth', 'gum', 'dental', 'cavity']],
+    ['General Medicine', ['fever', 'cold', 'cough', 'body pain', 'weakness', 'tired', 'fatigue', 'flu', 'sugar', 'diabetes', 'infection']]
+  ];
+  const EMERGENCY = /(severe chest|chest pain|unconscious|not breathing|can't breathe|cannot breathe|heavy bleeding|stroke|paralysis|snake bite|poison)/i;
+  const CRISIS = /(suicid|end my life|kill myself|want to die)/i;
+
+  function analyze(text) {
+    const t = ' ' + text.toLowerCase() + ' ';
+    let best = 'General Medicine', top = 0;
+    RULES.forEach(([dept, words]) => { const s = words.filter(w => t.includes(w)).length; if (s > top) { top = s; best = dept; } });
+    return { dept: best, matched: top > 0 };
+  }
+
+  function say(html, who) {
+    const d = document.createElement('div'); d.className = 'msg ' + who; d.innerHTML = html; chat.appendChild(d); chat.scrollTop = chat.scrollHeight;
+  }
+  say('Hello! I am the Way Health assistant. Please tell me what you are feeling, in simple words.', 'bot');
+
+  function send(textOverride) {
+    const inp = document.getElementById('inp'); const text = (textOverride || inp.value).trim(); if (!text) return;
+    inp.value = ''; say(WH.esc(text), 'me'); lastSymptoms = text;
+    if (CRISIS.test(text)) {
+      say(`<div class="alert">I am really sorry you are feeling this way. You are not alone. Please call <b>Tele-MANAS 14416</b> (free, 24x7) or <b>108</b> right now, or tell someone close to you.</div>`, 'bot'); return;
+    }
+    const res = analyze(text);
+    db.symptoms.unshift({ text, dept: res.dept, date: WH.today() }); db.symptoms = db.symptoms.slice(0, 20); WH.save(); showPast();
+
+    const hid = hosp.value, h = WH.hospital(hid);
+    const docs = db.doctors.filter(d => d.hid === hid && d.dept === res.dept);
+    let out = '';
+    if (EMERGENCY.test(text)) out += `<div class="alert"><b>This may be an emergency.</b> Please call <b>108</b> or go to the emergency ward immediately. Do not wait for an appointment.</div><br>`;
+    out += `${res.matched ? '' : 'I could not match your words exactly, so I suggest starting with a general check-up. '}Based on what you told me, please visit <b>${res.dept}</b> at <b>${WH.esc(h.name)}</b>.`;
+    if (docs.length) {
+      out += `<br>Building: <b>${WH.esc(docs[0].building)}</b>, Room: <b>${WH.esc(docs[0].room)}</b>`;
+      out += docs.map(docCard).join('');
+    } else out += `<br>No ${res.dept} doctor is listed at this hospital yet.`;
+    out += `<div style="margin-top:10px"><button class="btn small ghost" onclick="allDocs()">See all doctors of this hospital</button>
+            <a class="btn small teal" href="map.html?h=${hid}&go=1">Get directions</a></div>
+            <div class="small muted" style="margin-top:8px">This is only a guide, not a medical diagnosis.</div>`;
+    say(out, 'bot');
+  }
+
+  function docCard(d) {
+    return `<div class="doc"><div><b>${WH.esc(d.name)}</b><br><span class="small muted">${WH.esc(d.dept)} &middot; ${WH.esc(d.building)}, ${WH.esc(d.room)}</span><br>
+      <span class="chip ${d.available ? 'ok' : 'bad'}">${d.available ? 'Available now' : 'Not available right now'}</span></div>
+      <button class="btn small" onclick="openBooking('${d.id}')">Book</button></div>`;
+  }
+  function allDocs() {
+    const list = db.doctors.filter(d => d.hid === hosp.value);
+    say('All doctors at <b>' + WH.esc(WH.hospital(hosp.value).name) + '</b>:' + list.map(docCard).join(''), 'bot');
+  }
+  function showPast() {
+    document.getElementById('past').innerHTML = db.symptoms.length ? '<span class="small muted">Your earlier words: </span>' +
+      db.symptoms.slice(0, 4).map(s => `<span class="chip" style="cursor:pointer;margin:2px" onclick="send(this.dataset.t)" data-t="${WH.esc(s.text)}">${WH.esc(s.text.slice(0, 32))}</span>`).join('') : '';
+  }
+  showPast();
+
+  // ---- booking ----
+  const bk = document.getElementById('bk');
+  function openBooking(id) {
+    pickedDoc = db.doctors.find(d => d.id === id);
+    document.getElementById('bkInfo').textContent = pickedDoc.name + ' - ' + pickedDoc.dept + ', ' + WH.hospital(pickedDoc.hid).name;
+    const t = new Date(), n = new Date(Date.now() + 86400000);
+    document.getElementById('bd').innerHTML = `<option>${t.toISOString().slice(0, 10)}</option><option>${n.toISOString().slice(0, 10)}</option>`;
+    const slots = []; for (let h = 9; h <= 16; h++) ['00', '30'].forEach(m => slots.push(String(h).padStart(2, '0') + ':' + m));
+    document.getElementById('bt').innerHTML = slots.map(s => `<option>${s}</option>`).join('');
+    bk.showModal();
+  }
+  function confirmBooking() {
+    const name = document.getElementById('bn').value.trim(), phone = document.getElementById('bp').value.trim();
+    if (!name || phone.replace(/\D/g, '').length < 10) return WH.toast('Please enter your name and a 10-digit phone number.');
+    const a = { id: WH.uid(), hid: pickedDoc.hid, did: pickedDoc.id, pname: name, phone, symptoms: lastSymptoms || 'Not mentioned',
+      date: document.getElementById('bd').value, time: document.getElementById('bt').value, status: 'Booked', arrive: '' };
+    db.appts.push(a); WH.save(); bk.close(); WH.askNotifyPermission();
+    say(`Your appointment is booked.<br><b>${WH.esc(pickedDoc.name)}</b>, ${a.date} at <b>${a.time}</b><br>${WH.esc(pickedDoc.building)}, ${WH.esc(pickedDoc.room)}.
+         <br>We will remind you before your time, and the hospital may tell you a better arrival time. <a href="map.html?h=${pickedDoc.hid}&go=1">Get directions</a>`, 'bot');
+    WH.notify('Booked', a.date + ' at ' + a.time + ' with ' + pickedDoc.name);
+  }
+  function checkAppt() {
+    const p = document.getElementById('chkPhone').value.replace(/\D/g, '');
+    const list = db.appts.filter(a => a.phone.replace(/\D/g, '') === p && p.length >= 10);
+    document.getElementById('chkOut').innerHTML = list.length ? list.map(a => { const d = db.doctors.find(x => x.id === a.did);
+      return `<div class="doc"><div><b>${WH.esc(d.name)}</b> &middot; ${WH.esc(WH.hospital(a.hid).name)}<br>${a.date} at ${a.time} &middot; ${WH.esc(d.building)}, ${WH.esc(d.room)}<br>
+      ${a.arrive ? `<span class="chip ok">Hospital says: please come at ${a.arrive}</span>` : '<span class="small muted">No change from the hospital.</span>'}</div><span class="chip">${a.status}</span></div>`; }).join('')
+      : '<span class="muted small">No appointment found for this number.</span>';
+  }
+</script>
+</body>
+</html>

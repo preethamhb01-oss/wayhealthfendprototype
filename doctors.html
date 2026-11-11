@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Way Health - Doctors</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="nav"></div>
+<div class="page-head"><div class="wrap">
+  <h2>Doctor portal</h2>
+  <p>Doctors log in to show patients whether they are available right now. 
+    Switch it on when you are in, off when you leave.</p>
+  <p style="margin-top:8px"><a href="hospital.html">&larr; Back to hospital page</a></p>
+</div></div>
+
+<section><div class="wrap" id="app"></div></section>
+<div id="foot"></div>
+
+<script src="app.js"></script>
+<script>
+  WH.layout();
+  const db = WH.db;
+  let did = sessionStorage.getItem('wh_doc');
+
+  function render() {
+    const app = document.getElementById('app');
+    if (!did) {
+      app.innerHTML = `<div class="card" style="max-width:440px;margin:auto"><h3>Doctor login</h3>
+        <label>Hospital</label><select id="lh" onchange="fillDocs()">${WH.hospitalOptions()}</select>
+        <label>Your name</label><select id="ld"></select>
+        <label>Password</label><input id="lp" type="password" placeholder="Doctor password">
+        <br><button class="btn teal" onclick="login()">Log in</button>
+        <p class="small muted" style="margin-top:12px">Demo password for every doctor: <b>doc123</b></p></div>`;
+      fillDocs(); return;
+    }
+    const d = db.doctors.find(x => x.id === did), h = WH.hospital(d.hid);
+    const mine = db.appts.filter(a => a.did === did).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+    app.innerHTML = `
+      <div class="inline" style="justify-content:space-between"><div><h2>${WH.esc(d.name)}</h2>
+        <span class="muted">${WH.esc(d.dept)} &middot; ${WH.esc(h.name)} &middot; ${WH.esc(d.building)}, ${WH.esc(d.room)}</span></div>
+        <button class="btn ghost" onclick="logout()">Log out</button></div><br>
+      <div class="card center" style="max-width:420px">
+        <p class="muted">Patients currently see you as</p>
+        <h2 style="color:${d.available ? 'var(--ok)' : 'var(--bad)'}">${d.available ? 'Available' : 'Not available'}</h2><br>
+        <button class="btn ${d.available ? 'red' : 'teal'}" onclick="toggle()">${d.available ? 'I am leaving / on a break' : 'I am available now'}</button></div><br>
+      <h3>My appointments</h3><br>` +
+      (mine.length ? `<div class="tablewrap"><table><tr><th>Date</th><th>Time</th><th>Patient</th><th>Phone</th><th>Symptoms</th><th>Status</th></tr>` +
+        mine.map(a => `<tr><td>${a.date}</td><td>${a.time}</td><td>${WH.esc(a.pname)}</td><td>${WH.esc(a.phone)}</td><td class="small">${WH.esc(a.symptoms)}</td>
+        <td><span class="chip ${a.status === 'Booked' ? 'warn' : a.status === 'Done' ? 'ok' : 'bad'}">${a.status}</span></td></tr>`).join('') + '</table></div>'
+        : '<div class="card muted">No appointments yet.</div>');
+  }
+  // the 2nd dropdown shows only doctors of the chosen hospital
+  function fillDocs() {
+    const h = document.getElementById('lh').value;
+    document.getElementById('ld').innerHTML = db.doctors.filter(d => d.hid === h).map(d => `<option value="${d.id}">${WH.esc(d.name)} - ${WH.esc(d.dept)}</option>`).join('');
+  }
+  function login() {
+    const d = db.doctors.find(x => x.id === document.getElementById('ld').value);
+    if (d && document.getElementById('lp').value === d.pass) { did = d.id; sessionStorage.setItem('wh_doc', did); render(); }
+    else WH.toast('Wrong password. Please try again.');
+  }
+  function logout() { sessionStorage.removeItem('wh_doc'); did = null; render(); }
+  function toggle() { const d = db.doctors.find(x => x.id === did); d.available = !d.available; WH.save(); render(); WH.toast(d.available ? 'You are now shown as available.' : 'You are now shown as not available.'); }
+  render();
+</script>
+</body>
+</html>

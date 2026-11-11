@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Way Health - Hospital</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="nav"></div>
+<div class="page-head"><div class="wrap">
+  <h2>Hospital portal</h2>
+  <p>For hospital Management. Log in with your hospital ID and password to manage appointments, doctors and blood stock.</p>
+</div></div>
+
+<section><div class="wrap" id="app"></div></section>
+<div id="foot"></div>
+
+<script src="app.js"></script>
+<script>
+  WH.layout();
+  const db = WH.db;
+  let hid = sessionStorage.getItem('wh_hosp');   // who is logged in (this browser tab only)
+  let tab = 'appts';
+
+  function render() {
+    const app = document.getElementById('app');
+    if (!hid) {
+      // ----- LOGIN FORM -----
+      app.innerHTML = `<div class="card" style="max-width:440px;margin:auto">
+        <h3>Hospital login</h3>
+        <label>Hospital</label><select id="lh">${WH.hospitalOptions()}</select>
+        <label>Password</label><input id="lp" type="password" placeholder="Enter hospital password">
+        <br><button class="btn teal" onclick="login()">Log in</button>
+        <p class="small muted" style="margin-top:12px">Demo password for every hospital: <b>hosp123</b></p></div>`;
+      return;
+    }
+    const h = WH.hospital(hid);
+    app.innerHTML = `
+      <div class="inline" style="justify-content:space-between;margin-bottom:6px">
+        <div><h2>${WH.esc(h.name)}</h2><span class="muted small">${WH.esc(h.area)}</span></div>
+        <div class="inline"><a class="btn" href="doctors.html">Doctors login page</a>
+        <button class="btn ghost" onclick="logout()">Log out</button></div></div>
+      <div class="tabs">
+        <button class="${tab === 'appts' ? 'on' : ''}" onclick="setTab('appts')">Appointments</button>
+        <button class="${tab === 'docs' ? 'on' : ''}" onclick="setTab('docs')">Doctors</button>
+        <button class="${tab === 'blood' ? 'on' : ''}" onclick="setTab('blood')">Blood stock</button></div>
+      <div id="panel"></div>`;
+    panel();
+  }
+  function setTab(t) { tab = t; render(); }
+  function login() {
+    const h = WH.hospital(document.getElementById('lh').value);
+    if (document.getElementById('lp').value === h.pass) { hid = h.id; sessionStorage.setItem('wh_hosp', hid); render(); }
+    else WH.toast('Wrong password. Please try again.');
+  }
+  function logout() { sessionStorage.removeItem('wh_hosp'); hid = null; render(); }
+
+  function panel() {
+    const p = document.getElementById('panel');
+    if (tab === 'appts') {
+      const list = db.appts.filter(a => a.hid === hid).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+      p.innerHTML = list.length ? `<div class="tablewrap"><table><tr><th>Date</th><th>Time</th><th>Patient</th><th>Doctor</th><th>Symptoms</th><th>Status</th><th>Tell patient to come at</th></tr>` +
+        list.map(a => { const d = db.doctors.find(x => x.id === a.did);
+          return `<tr><td>${a.date}</td><td>${a.time}</td><td>${WH.esc(a.pname)}<br><span class="small muted">${WH.esc(a.phone)}</span></td>
+          <td>${WH.esc(d ? d.name : '')}</td><td class="small">${WH.esc(a.symptoms)}</td>
+          <td><span class="chip ${a.status === 'Booked' ? 'warn' : a.status === 'Done' ? 'ok' : 'bad'}">${a.status}</span></td>
+          <td><div class="inline"><input type="time" id="t${a.id}" value="${a.arrive || a.time}" style="min-width:110px">
+          <button class="btn small teal" onclick="remind('${a.id}')">Send</button>
+          <button class="btn small gray" onclick="setStatus('${a.id}','Done')">Done</button>
+          <button class="btn small red" onclick="setStatus('${a.id}','Cancelled')">Cancel</button></div></td></tr>`; }).join('') + '</table></div>'
+        : '<div class="card muted">No appointments yet. They will appear here when patients book from the Demo AI page.</div>';
+    }
+    if (tab === 'docs') {
+      const list = db.doctors.filter(d => d.hid === hid);
+      p.innerHTML = `<div class="card sand"><h3>Add a doctor</h3><div class="row">
+        <div><label>Name</label><input id="dn" placeholder="Dr. Name"></div>
+        <div><label>Department</label><select id="dd">${WH.DEPTS.map(x => `<option>${x}</option>`).join('')}</select></div>
+        <div><label>Building</label><input id="db" placeholder="Block A"></div>
+        <div><label>Room</label><input id="dr" placeholder="Room 105"></div>
+        <div><label>Doctor's login password</label><input id="dp" value="doc123"></div></div>
+        <br><button class="btn teal" onclick="addDoc()">Add doctor</button></div><br>
+        <div class="tablewrap"><table><tr><th>Doctor</th><th>Department</th><th>Location</th><th>Now</th><th></th></tr>` +
+        list.map(d => `<tr><td>${WH.esc(d.name)}</td><td>${WH.esc(d.dept)}</td><td>${WH.esc(d.building)}, ${WH.esc(d.room)}</td>
+        <td><span class="chip ${d.available ? 'ok' : 'bad'}">${d.available ? 'Available' : 'Not available'}</span></td>
+        <td><button class="btn small red" onclick="delDoc('${d.id}')">Remove</button></td></tr>`).join('') + '</table></div>';
+    }
+    if (tab === 'blood') {
+      p.innerHTML = `<div class="card"><h3>Update blood units in your blood bank</h3><div class="tiles" style="margin:14px 0">` +
+        WH.GROUPS.map(g => `<div class="tile"><b>${g}</b><input type="number" min="0" id="s${g}" value="${db.stock[hid][g]}" style="text-align:center"></div>`).join('') +
+        `</div><button class="btn teal" onclick="saveStock()">Save stock</button></div>`;
+    }
+  }
+  function remind(id) {
+    const a = db.appts.find(x => x.id === id); a.arrive = document.getElementById('t' + id).value; a.reminded = false; WH.save();
+    WH.toast('Saved. ' + a.pname + ' will see: please come at ' + a.arrive + '.');
+  }
+  function setStatus(id, s) { db.appts.find(x => x.id === id).status = s; WH.save(); panel(); }
+  function addDoc() {
+    const name = document.getElementById('dn').value.trim(); if (!name) return WH.toast('Enter the doctor name.');
+    db.doctors.push({ id: 'd' + WH.uid(), hid, name, dept: document.getElementById('dd').value,
+      building: document.getElementById('db').value || 'Main Block', room: document.getElementById('dr').value || 'Room 1',
+      available: false, pass: document.getElementById('dp').value || 'doc123' });
+    WH.save(); WH.toast('Doctor added.'); panel();
+  }
+  function delDoc(id) { db.doctors = db.doctors.filter(d => d.id !== id); WH.save(); panel(); }
+  function saveStock() { WH.GROUPS.forEach(g => db.stock[hid][g] = Math.max(0, +document.getElementById('s' + g).value || 0)); WH.save(); WH.toast('Blood stock updated.'); }
+  render();
+</script>
+</body>
+</html>

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Way Health - Feedback</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="nav"></div>
+<div class="page-head"><div class="wrap">
+  <h2>Your feedback</h2>
+  <p>Tell us what worked and what did not. It helps us make Way Health better for every hospital and patient.</p>
+</div></div>
+
+<section><div class="wrap">
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));align-items:start">
+    <div class="card">
+      <h3>Send feedback</h3>
+      <form action="" netlify>
+        <label>Your name (optional)</label><input id="fn" placeholder="Your name">
+        <label>I am a</label>
+        <select id="fr"><option>Patient</option><option>Hospital staff</option><option>Doctor</option><option>Donor</option><option>Other</option></select>
+        <label>How was your experience?</label>
+        <div class="stars">
+          <input type="radio" name="rate" id="s5" value="5"><label for="s5">&#9733;</label>
+          <input type="radio" name="rate" id="s4" value="4"><label for="s4">&#9733;</label>
+          <input type="radio" name="rate" id="s3" value="3"><label for="s3">&#9733;</label>
+          <input type="radio" name="rate" id="s2" value="2"><label for="s2">&#9733;</label>
+          <input type="radio" name="rate" id="s1" value="1"><label for="s1">&#9733;</label>
+        </div>
+        <label>Your message</label><textarea id="fm" rows="5" placeholder="Write here..."></textarea>
+        <br><button class="btn" onclick="sendFb()">Submit feedback</button>
+      </form>
+    </div>
+
+    <div>
+      <div class="card sand" style="margin-bottom:14px"><h3 id="avg">No ratings yet</h3></div>
+      <div id="list" style="display:grid;gap:12px"></div>
+    </div>
+  </div>
+</div></section>
+<div id="foot"></div>
+
+<script src="app.js"></script>
+<script>
+  WH.layout();
+  const db = WH.db;
+  function draw() {
+    const f = db.feedback;
+    document.getElementById('avg').textContent = f.length ? `Average rating: ${(f.reduce((s, x) => s + x.rate, 0) / f.length).toFixed(1)} / 5  (${f.length} responses)` : 'No ratings yet. Be the first!';
+    document.getElementById('list').innerHTML = f.map(x => `<div class="card"><div class="inline" style="justify-content:space-between">
+      <b>${WH.esc(x.name || 'Anonymous')} <span class="chip">${WH.esc(x.role)}</span></b><span style="color:#f0a21b">${'&#9733;'.repeat(x.rate)}<span style="color:#d8cdb8">${'&#9733;'.repeat(5 - x.rate)}</span></span></div>
+      <p style="margin-top:6px">${WH.esc(x.msg)}</p><div class="small muted">${x.date}</div></div>`).join('');
+  }
+  function sendFb() {
+    const rate = document.querySelector('input[name=rate]:checked'), msg = document.getElementById('fm').value.trim();
+    if (!rate) return WH.toast('Please choose a star rating.');
+    if (!msg) return WH.toast('Please write a short message.');
+    db.feedback.unshift({ name: document.getElementById('fn').value.trim(), role: document.getElementById('fr').value, rate: +rate.value, msg, date: WH.today() });
+    WH.save(); draw(); WH.toast('Thank you for your feedback!');
+    document.getElementById('fm').value = ''; rate.checked = false;
+  }
+  draw();
+</script>
+</body>
+</html>

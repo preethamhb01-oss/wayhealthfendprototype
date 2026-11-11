@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Way Health - Team</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="nav"></div>
+<div class="page-head"><div class="wrap">
+  <h2>Meet the team</h2>
+  <p>The people behind Way Health.</p>
+</div></div>
+
+<section><div class="wrap">
+  <div class="grid" id="team">
+
+    <!-- Edit these cards in plain HTML. Change the role text as you like. -->
+    <div class="card center"><div class="avatar">PH</div><h3>PREETHAM HB</h3><p class="muted small">Team member</p><p class="muted small">1ST YEAR CSE </p></div>
+    <div class="card center"><div class="avatar">PP</div><h3>PRATHAP P</h3><p class="muted small">Team member</p><P class="muted small">1ST YEAR CSE </P></div>
+    <div class="card center"><div class="avatar">NB</div><h3>NIDHI BS</h3><p class="muted small">Team member</p><p class="muted small">1ST YEAR CSE AIML</p></div>
+    <div class="card center"><div class="avatar">NN</div><h3>NEHASHREE N</h3><p class="muted small">Team member</p><p class="muted small">1ST YEAR CSE AIML</p></div>
+
+    <!-- members added with the button below appear here -->
+    <div id="extra" style="display:contents"></div>
+
+    <!-- empty slot for another name -->
+    
+  </div>
+</div></section>
+<div id="foot"></div>
+
+<script src="app.js"></script>
+<script>
+  WH.layout();
+  const db = WH.db;
+  function draw() {
+    document.getElementById('extra').innerHTML = db.team.map((m, i) => {
+      const ini = m.name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+      return `<div class="card center"><div class="avatar">${WH.esc(ini)}</div><h3>${WH.esc(m.name)}</h3><p class="muted small">${WH.esc(m.role)}</p>
+        <button class="btn small gray" onclick="removeMember(${i})">Remove</button></div>`; }).join('');
+  }
+  function addMember() {
+    const name = prompt('Name of the team member:'); if (!name || !name.trim()) return;
+    const role = prompt('Role (optional):') || 'Team member';
+    db.team.push({ name: name.trim(), role: role.trim() }); WH.save(); draw();
+  }
+  function removeMember(i) { db.team.splice(i, 1); WH.save(); draw(); }
+  draw();
+</script>
+</body>
+</html>
