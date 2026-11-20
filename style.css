@@ -102,5 +102,4 @@ footer a{color:#f6b79c} footer .cols{display:flex;gap:30px;flex-wrap:wrap;justif
 .stars input{display:none}
 .stars label{font-size:2rem;color:#d8cdb8;cursor:pointer;margin:0;line-height:1}
 .stars input:checked~label,.stars label:hover,.stars label:hover~label{color:#f0a21b}
-
 @media(max-width:640px){.hero h1{font-size:2rem}.msg{max-width:95%}}
