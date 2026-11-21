@@ -35,8 +35,8 @@ const WH = (() => {
     const stock = {};
     hospitals.forEach((h, hi) => { stock[h.id] = {}; GROUPS.forEach((g, gi) => { stock[h.id][g] = ((hi + 2) * (gi + 3) * 7) % 19; }); });
     const donors = [
-      ['Preetham HB', 'B+', 'chikkamagaluru', '90000 00001'], ['Nidhi BS', 'B+', 'sringeri', '90000 00002'],
-      ['Prathap P', 'A+', 'Banashankari', '90000 00003'], ['NehaShree N', 'AB+', 'Bengaluru', '90000 00004'],
+      ['Preetham HB', 'B+', 'chikkamagaluru', '90000 00001'], ['Nidhi BS', 'A+', 'sringeri', '90000 00002'],
+      ['Prathap P', 'A+', 'Banashankari', '90000 00003'], ['NehaShree N', 'O-', 'Bengaluru', '90000 00004'],
       ['Likith', 'O-', 'Hassan', '90000 00005'], ['Shashank', 'A-', 'Raichur', '90000 00006'],
       ['Revanth', 'B-', 'Gokulam, Mysuru', '90000 00007'], ['Xaviar Uncle ', 'O+', 'Lakshmipuram, Mysuru', '90000 00008'],
       ['Manjunath L', 'A+', 'Rajajinagar, Mysuru', '90000 00009'], ['Fathima Z', 'B+', 'Shanthinagar, Mysuru', '90000 00010'],
